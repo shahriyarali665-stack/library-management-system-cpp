@@ -1,0 +1,427 @@
+
+#include <iostream>
+#include <fstream>
+#include <vector>
+#include <string>
+#include <algorithm>
+#include <ctime>
+using namespace std;
+
+// Base Class
+class Record {
+protected:
+    int id;
+    string name;
+
+public:
+    Record(int i, string n) {
+        id = i;
+        name = n;
+    }
+
+    virtual void display() = 0;
+
+    int getId() {
+        return id;
+    }
+
+    virtual ~Record() {}
+};
+
+// Book Class
+class Book : public Record {
+private:
+    string author;
+    int copies;
+
+public:
+    Book(int i, string n, string a, int c)
+        : Record(i, n) {
+        author = a;
+        copies = c;
+    }
+
+    void display() override {
+        cout << id << "\t" << name
+             << "\t" << author
+             << "\t" << copies << endl;
+    }
+
+    void issue() {
+        if (copies > 0)
+            copies--;
+        else
+            throw runtime_error("Book not available!");
+    }
+
+    void returnBook() {
+        copies++;
+    }
+
+    int getCopies() {
+        return copies;
+    }
+
+    string getTitle() {
+        return name;
+    }
+
+    string getAuthor() {
+        return author;
+    }
+};
+
+// Member Class
+class Member : public Record {
+private:
+    string phone;
+
+public:
+    Member(int i, string n, string p)
+        : Record(i, n) {
+        phone = p;
+    }
+
+    void display() override {
+        cout << id << "\t" << name
+             << "\t" << phone << endl;
+    }
+};
+
+// Transaction Class
+class Transaction {
+public:
+    int bookId;
+    int memberId;
+    string action;
+    string date;
+
+    Transaction(int b, int m, string a) {
+        bookId = b;
+        memberId = m;
+        action = a;
+
+        time_t now = time(0);
+        date = ctime(&now);
+        if (!date.empty() && date.back() == '\n')
+            date.pop_back();
+    }
+};
+
+// Library Class
+class Library {
+private:
+    vector<Book> books;
+    vector<Member> members;
+    vector<Transaction> history;
+
+    void saveData() {
+        ofstream file("books.txt");
+
+        for (auto &b : books) {
+            file << b.getId() << "|"
+                 << b.getTitle() << "|"
+                 << b.getAuthor() << "|"
+                 << b.getCopies() << endl;
+        }
+
+        ofstream memberFile("members.txt");
+
+        for (auto &m : members) {
+            memberFile << m.getId() << "|"
+                       << m.getName() << endl;
+        }
+
+        ofstream transactionFile("transactions.txt");
+
+        for (auto &t : history) {
+            transactionFile << t.bookId << "|"
+                            << t.memberId << "|"
+                            << t.action << "|"
+                            << t.date << endl;
+        }
+    }
+
+    void loadData() {
+        ifstream file("books.txt");
+        string line;
+
+        while (getline(file, line)) {
+            try {
+                size_t p1 = line.find('|');
+                size_t p2 = line.find('|', p1 + 1);
+                size_t p3 = line.find('|', p2 + 1);
+
+                if (p1 == string::npos ||
+                    p2 == string::npos ||
+                    p3 == string::npos)
+                    continue;
+
+                int id = stoi(line.substr(0, p1));
+                string title = line.substr(p1 + 1, p2 - p1 - 1);
+                string author = line.substr(p2 + 1, p3 - p2 - 1);
+                int copies = stoi(line.substr(p3 + 1));
+
+                books.emplace_back(id, title, author, copies);
+            }
+            catch (...) {
+                cout << "Invalid book record skipped.\n";
+            }
+        }
+    }
+
+public:
+    Library() {
+        loadData();
+    }
+
+    void addBook() {
+        int id, copies;
+        string title, author;
+
+        cout << "Book ID: ";
+        cin >> id;
+        cin.ignore();
+
+        for (auto &b : books) {
+            if (b.getId() == id)
+                throw runtime_error("Duplicate book ID!");
+        }
+
+        cout << "Book Title: ";
+        getline(cin, title);
+
+        cout << "Author: ";
+        getline(cin, author);
+
+        cout << "Copies: ";
+        cin >> copies;
+        cin.ignore();
+
+        if (id <= 0 || copies < 0 ||
+            title.empty() || author.empty())
+            throw runtime_error("Invalid book information!");
+
+        books.emplace_back(id, title, author, copies);
+
+        saveData();
+        cout << "Book Added Successfully!\n";
+    }
+
+    void showBooks() {
+        cout << "\nID\tTitle\tAuthor\tCopies\n";
+
+        for (auto &b : books)
+            b.display();
+    }
+
+    void searchBook() {
+        int id;
+        cout << "Enter Book ID: ";
+        cin >> id;
+        cin.ignore();
+
+        bool found = false;
+
+        for (auto &b : books) {
+            if (b.getId() == id) {
+                b.display();
+                found = true;
+            }
+        }
+
+        if (!found)
+            cout << "Book Not Found!\n";
+    }
+
+    void sortBooks() {
+        sort(books.begin(), books.end(),
+             [](Book &a, Book &b) {
+                 return a.getTitle() < b.getTitle();
+             });
+
+        saveData();
+        cout << "Books Sorted Successfully!\n";
+    }
+
+    void registerMember() {
+        int id;
+        string name, phone;
+
+        cout << "Member ID: ";
+        cin >> id;
+        cin.ignore();
+
+        for (auto &m : members) {
+            if (m.getId() == id)
+                throw runtime_error("Duplicate member ID!");
+        }
+
+        cout << "Member Name: ";
+        getline(cin, name);
+
+        cout << "Phone: ";
+        getline(cin, phone);
+
+        if (id <= 0 || name.empty() || phone.empty())
+            throw runtime_error("Invalid member information!");
+
+        members.emplace_back(id, name, phone);
+        saveData();
+
+        cout << "Member Registered!\n";
+    }
+
+    void showMembers() {
+        cout << "\nID\tName\tPhone\n";
+
+        for (auto &m : members)
+            m.display();
+    }
+
+    void issueBook() {
+        int bid, mid;
+
+        cout << "Book ID: ";
+        cin >> bid;
+
+        cout << "Member ID: ";
+        cin >> mid;
+        cin.ignore();
+
+        Book *book = nullptr;
+        bool memberFound = false;
+
+        for (auto &b : books)
+            if (b.getId() == bid)
+                book = &b;
+
+        for (auto &m : members)
+            if (m.getId() == mid)
+                memberFound = true;
+
+        if (book == nullptr)
+            throw runtime_error("Book not found!");
+
+        if (!memberFound)
+            throw runtime_error("Member not found!");
+
+        book->issue();
+
+        history.emplace_back(bid, mid, "ISSUED");
+        saveData();
+
+        cout << "Book Issued Successfully!\n";
+    }
+
+    void returnBook() {
+        int bid, mid;
+
+        cout << "Book ID: ";
+        cin >> bid;
+
+        cout << "Member ID: ";
+        cin >> mid;
+        cin.ignore();
+
+        Book *book = nullptr;
+
+        for (auto &b : books)
+            if (b.getId() == bid)
+                book = &b;
+
+        if (book == nullptr)
+            throw runtime_error("Book not found!");
+
+        bool activeIssue = false;
+
+        for (auto &t : history) {
+            if (t.bookId == bid && t.memberId == mid) {
+                if (t.action == "ISSUED")
+                    activeIssue = true;
+                else if (t.action == "RETURNED")
+                    activeIssue = false;
+            }
+        }
+
+        if (!activeIssue)
+            throw runtime_error("No active issue found!");
+
+        book->returnBook();
+
+        history.emplace_back(bid, mid, "RETURNED");
+        saveData();
+
+        cout << "Book Returned Successfully!\n";
+    }
+
+    void showHistory() {
+        cout << "\nBOOK ID\tMEMBER ID\tACTION\tDATE\n";
+
+        for (auto &t : history) {
+            cout << t.bookId << "\t"
+                 << t.memberId << "\t\t"
+                 << t.action << "\t"
+                 << t.date << endl;
+        }
+    }
+};
+
+// Main Function
+int main() {
+    string password;
+
+    cout << "Enter Admin PIN: ";
+    cin >> password;
+
+    if (password != "1234") {
+        cout << "Access Denied!\n";
+        return 0;
+    }
+
+    Library library;
+    int choice;
+
+    do {
+        cout << "\n===== LIBRARY MANAGEMENT SYSTEM =====\n";
+        cout << "1. Add Book\n";
+        cout << "2. Show Books\n";
+        cout << "3. Search Book\n";
+        cout << "4. Sort Books\n";
+        cout << "5. Register Member\n";
+        cout << "6. Show Members\n";
+        cout << "7. Issue Book\n";
+        cout << "8. Return Book\n";
+        cout << "9. Transaction History\n";
+        cout << "0. Exit\n";
+
+        cout << "Enter Choice: ";
+        cin >> choice;
+        cin.ignore();
+
+        try {
+            switch (choice) {
+                case 1: library.addBook(); break;
+                case 2: library.showBooks(); break;
+                case 3: library.searchBook(); break;
+                case 4: library.sortBooks(); break;
+                case 5: library.registerMember(); break;
+                case 6: library.showMembers(); break;
+                case 7: library.issueBook(); break;
+                case 8: library.returnBook(); break;
+                case 9: library.showHistory(); break;
+                case 0:
+                    cout << "Thank You!\n";
+                    break;
+                default:
+                    cout << "Invalid Choice!\n";
+            }
+        }
+        catch (exception &e) {
+            cout << "Error: " << e.what() << endl;
+        }
+
+    } while (choice != 0);
+
+    return 0;
+}
